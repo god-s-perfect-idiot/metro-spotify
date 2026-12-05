@@ -105,6 +105,30 @@
 		}
 	}
 
+	// Spotify removed GET /artists/{id}/top-tracks in February 2026. The closest
+	// remaining option is a track search for the artist, keeping only tracks that
+	// credit them. Search returns at most 10 results per request, so this makes
+	// two requests (20 results) and drops repeats of the same title.
+	async function fetchArtistTracks(id, name) {
+		const query = `artist:"${name.replace(/"/g, '')}"`;
+		const seen = new Set();
+		const found = [];
+		for (const offset of [0, 10]) {
+			const response = await spotifyApi.searchTracks(query, { limit: 10, offset });
+			const items = response?.tracks?.items || [];
+			for (const track of items) {
+				if (!track || !track.uri) continue;
+				const key = (track.name || '').toLowerCase();
+				if (seen.has(key)) continue;
+				if (!(track.artists || []).some((a) => a.id === id)) continue;
+				seen.add(key);
+				found.push(track);
+			}
+			if (items.length < 10) break;
+		}
+		return found;
+	}
+
 	async function loadArtistTracks() {
 		if (!spotifyApi || !artistId) return;
 
@@ -114,9 +138,8 @@
 			const artistInfo = await spotifyApi.getArtist(artistId);
 			artistName = artistInfo.name || 'Artist';
 
-			// Get artist's top tracks (defaults to 'US' market, can be changed)
-			const topTracksResponse = await spotifyApi.getArtistTopTracks(artistId, 'US');
-			const fetchedTracks = topTracksResponse.tracks || [];
+			// Top tracks are no longer available (see fetchArtistTracks)
+			const fetchedTracks = await fetchArtistTracks(artistId, artistName);
 
 			// Set tracks with type
 			tracks = fetchedTracks.map(track => ({
