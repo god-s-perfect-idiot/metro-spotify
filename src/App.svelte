@@ -248,10 +248,20 @@
       if (!window.Spotify) {
         await new Promise((resolve, reject) => {
           const script = document.createElement('script');
+          // The SDK calls this global once it is ready; it must exist before the
+          // script loads, otherwise the SDK throws and no player device is created.
+          window.onSpotifyWebPlaybackSDKReady = () => {
+            resolve();
+          };
           script.src = 'https://sdk.scdn.co/spotify-player.js';
           script.async = true;
           script.onload = () => {
             console.log('✅ Spotify Web Playback SDK loaded');
+            // window.Spotify only exists once the SDK is ready; the ready
+            // callback above resolves in that case.
+            if (!window.Spotify) {
+              return;
+            }
             resolve();
           };
           script.onerror = () => {

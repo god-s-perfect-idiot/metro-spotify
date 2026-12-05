@@ -124,7 +124,15 @@
 				let hasMore = true;
 
 				while (hasMore) {
-					const response = await spotifyApi.getPlaylistTracks(playlistId, { limit, offset });
+					// Spotify's 2026 Dev Mode changes replaced /playlists/{id}/tracks with
+					// /playlists/{id}/items; each entry carries its track as `item` (or `track`).
+					const raw = await spotifyApi.getGeneric(
+						`https://api.spotify.com/v1/playlists/${playlistId}/items?limit=${limit}&offset=${offset}`
+					);
+					const response = {
+						...raw,
+						items: (raw.items || []).map((i) => ({ ...i, track: i.item ?? i.track }))
+					};
 					const fetchedTracks = response.items
 						.map((item) => item.track)
 						.filter((track) => track && track.uri);
